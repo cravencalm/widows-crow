@@ -1,0 +1,74 @@
+import type { Metadata } from "next";
+import { connection } from "next/server";
+import { FaDownload } from "react-icons/fa";
+import TrackList from "@/components/TrackList";
+import BuyButton from "@/components/BuyButton";
+import { getAlbums, getTracks, getZips } from "@/lib/data";
+
+export const metadata: Metadata = {
+  title: "Music",
+  description: "Stream every Widow's Crow track free, or buy MP3 downloads from £1.50.",
+};
+
+export default async function MusicPage() {
+  await connection();
+  const [tracks, albums, zips] = await Promise.all([getTracks(), getAlbums(), getZips()]);
+  const singles = tracks.filter((t) => !t.albumId || !albums.some((a) => a.id === t.albumId));
+
+  return (
+    <>
+      <section className="page-head">
+        <div className="container">
+          <span className="eyebrow">Stream free · Buy from £1.50</span>
+          <h1>Music</h1>
+          <div className="divider" />
+          <p className="lead">Every track streams in full for free. Buy MP3s to keep, and pay more if you want to support the band.</p>
+        </div>
+      </section>
+
+      {albums.map((a) => (
+        <section className="section" key={a.id} style={{ paddingBottom: 0 }}>
+          <div className="container album reveal">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={a.cover} alt={`${a.title} cover`} className="album-cover" />
+            <div>
+              <span className="eyebrow">Album · {a.tracks.length} tracks</span>
+              <h2>{a.title}</h2>
+              <div style={{ margin: "1.5rem 0" }}><BuyButton type="album" id={a.id} title={a.title} minPence={a.pricePence} /></div>
+              <TrackList tracks={a.tracks} emptyText="Tracks coming soon." />
+            </div>
+          </div>
+        </section>
+      ))}
+
+      <section className="section">
+        <div className="container reveal">
+          {albums.length > 0 && <h2 style={{ marginBottom: "2rem" }}>Singles</h2>}
+          <TrackList tracks={singles} />
+        </div>
+      </section>
+
+      {zips.length > 0 && (
+        <section className="section" style={{ paddingTop: 0 }}>
+          <div className="container reveal">
+            <h2 style={{ marginBottom: "2rem" }}>Downloads &amp; Archives</h2>
+            <ul className="tracklist panel">
+              {zips.map((z, i) => (
+                <li key={z.id} className="track" style={{ gridTemplateColumns: "48px 1fr auto" }}>
+                  <span className="t-num">{String(i + 1).padStart(2, "0")}</span>
+                  <div>
+                    <span className="t-title">{z.title}</span>
+                    {z.description && <p className="hint" style={{ margin: "0.25rem 0 0" }}>{z.description}</p>}
+                  </div>
+                  <a className="btn btn-blood" href={`/api/zips/${z.id}`}>
+                    <FaDownload size={12} /> Download ZIP
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
