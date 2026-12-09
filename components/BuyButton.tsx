@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { FaShoppingBag } from "react-icons/fa";
 import { gbp } from "@/lib/utils";
 
@@ -27,7 +28,7 @@ export default function BuyButton({ type, id, title, minPence, small }: Props) {
       });
       const data = await res.json();
       if (!res.ok || !data.url) throw new Error(data.error || "Checkout unavailable");
-      window.location.href = data.url;
+      window.location.assign(data.url);
     } catch (e) {
       setErr((e as Error).message);
       setBusy(false);
@@ -39,7 +40,7 @@ export default function BuyButton({ type, id, title, minPence, small }: Props) {
       <button id={`buy-${id}`} className={small ? "buy-chip" : "btn btn-blood"} onClick={() => setOpen(true)} aria-label={`Buy ${title}`}>
         <FaShoppingBag size={11} /> {gbp(minPence)}{small ? "" : "+"}
       </button>
-      {open && (
+      {open && typeof document !== "undefined" && createPortal(
         <div className="modal" role="dialog" aria-modal="true" aria-label={`Buy ${title}`} onClick={() => !busy && setOpen(false)}>
           <div className="modal-card panel" onClick={(e) => e.stopPropagation()}>
             <span className="eyebrow">{type === "album" ? "Album download" : "MP3 download"}</span>
@@ -66,7 +67,8 @@ export default function BuyButton({ type, id, title, minPence, small }: Props) {
               <button className="btn" onClick={() => setOpen(false)} disabled={busy}>Cancel</button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );
