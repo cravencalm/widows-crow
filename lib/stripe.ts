@@ -10,4 +10,7 @@ export function stripe() {
   return s;
 }
 
-export const siteUrl = () => process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+export const siteUrl = () => {
+  const raw = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").trim().replace(/\/+$/, "");
+  return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+};

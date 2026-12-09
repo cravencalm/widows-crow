@@ -26,8 +26,9 @@ export default function BuyButton({ type, id, title, minPence, small }: Props) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ type, id, amount: pence }),
       });
-      const data = await res.json();
-      if (!res.ok || !data.url) throw new Error(data.error || "Checkout unavailable");
+      const text = await res.text();
+      const data = text ? (JSON.parse(text) as { url?: string; error?: string }) : {};
+      if (!res.ok || !data.url) throw new Error(data.error || `Checkout unavailable (${res.status})`);
       window.location.assign(data.url);
     } catch (e) {
       setErr((e as Error).message);
