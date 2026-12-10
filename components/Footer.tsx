@@ -1,4 +1,4 @@
-import { FaTiktok, FaFacebookF, FaYoutube, FaInstagram } from "react-icons/fa";
+import { FaTiktok, FaFacebookF, FaYoutube, FaInstagram, FaSpotify } from "react-icons/fa";
 import { site, socials } from "@/lib/site";
 
 const icons: Record<string, React.ReactNode> = {
@@ -6,6 +6,7 @@ const icons: Record<string, React.ReactNode> = {
   Facebook: <FaFacebookF />,
   YouTube: <FaYoutube />,
   Instagram: <FaInstagram />,
+  Spotify: <FaSpotify />,
 };
 
 export function SocialLinks() {
