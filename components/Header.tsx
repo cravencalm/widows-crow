@@ -38,10 +38,9 @@ export default function Header() {
   return (
     <header className={`header${scrolled || open ? " scrolled" : ""}`}>
       <div className="container header-inner">
-        <Link href="/" className="brand" id="nav-brand">
+        <Link href="/" className="brand" id="nav-brand" aria-label="Widow's Crow">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="" />
-          Widow&apos;s Crow
+          <img src="/logo-header.png" alt="Widow's Crow" />
         </Link>
         <button id="menu-toggle" className="menu-btn" aria-label="Toggle menu" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? "✕" : "☰"}
