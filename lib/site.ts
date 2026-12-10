@@ -7,9 +7,9 @@ export const site = {
 };
 
 export const socials = [
+  { name: "Spotify", href: "https://open.spotify.com/artist/3AjU6zGnSa9r49bvJjGK19?si=JMLyj0xZTVm4cK1df6-jGw" },
   { name: "TikTok", href: "https://www.tiktok.com/@widowscrow" },
   { name: "Facebook", href: "https://www.facebook.com/widowscrow/" },
   { name: "YouTube", href: "https://www.youtube.com/@WidowsCrow" },
   { name: "Instagram", href: "https://www.instagram.com/widowscrow/" },
-  { name: "Spotify", href: "https://open.spotify.com/artist/3AjU6zGnSa9r49bvJjGK19?si=JMLyj0xZTVm4cK1df6-jGw" },
 ];
