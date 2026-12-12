@@ -11,7 +11,7 @@ const TABLES: Record<string, Spec> = {
     fields: ["title", "audio_path", "cover_path", "duration_seconds", "album_id", "for_sale", "price_pence", "published", "featured", "sort_order"],
     files: { audio_path: "audio", cover_path: "covers" },
   },
-  albums: { fields: ["title", "cover_path", "price_pence", "published", "sort_order"], files: { cover_path: "covers" } },
+  albums: { fields: ["title", "cover_path", "price_pence", "published", "sort_order", "zip_url"], files: { cover_path: "covers" } },
   videos: { fields: ["title", "youtube_id", "published", "sort_order"], files: {} },
   gallery: { fields: ["image_path", "alt", "caption", "sort_order"], files: { image_path: "gallery" } },
   zips: { fields: ["title", "file_path", "file_size", "description", "published", "sort_order"], files: { file_path: "zips" } },
@@ -26,6 +26,15 @@ function pick(spec: Spec, body: Record<string, unknown>) {
     const id = parseYouTubeId(out.youtube_id);
     if (!id) throw new Error("That doesn't look like a YouTube link");
     out.youtube_id = id;
+  }
+  if ("zip_url" in out && out.zip_url !== null) {
+    let ok = false;
+    try {
+      const u = new URL(String(out.zip_url).trim());
+      ok = u.protocol === "https:" && (u.hostname === "drive.google.com" || u.hostname === "docs.google.com");
+      out.zip_url = u.toString();
+    } catch { /* invalid URL */ }
+    if (!ok) throw new Error("ZIP link must be an https://drive.google.com or docs.google.com link");
   }
   if ("price_pence" in out) out.price_pence = Math.max(50, Math.round(Number(out.price_pence) || 0));
   return out;

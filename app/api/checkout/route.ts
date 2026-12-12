@@ -24,7 +24,7 @@ export async function POST(req: Request) {
         price_data: {
           currency: "gbp",
           unit_amount: pence,
-          product_data: { name: `Widow's Crow — ${item.title}${type === "album" ? " (Album)" : ""}`, description: "MP3 download" },
+          product_data: { name: `Widow's Crow — ${item.title}${type === "album" ? " (Album)" : ""}`, description: type === "album" ? "MP3 album — ZIP download" : "MP3 download" },
         },
       }],
       metadata: { item_type: type, item_id: id },

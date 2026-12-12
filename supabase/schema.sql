@@ -8,6 +8,7 @@ create table if not exists albums (
   title text not null,
   cover_path text,
   price_pence integer not null default 800 check (price_pence >= 50),
+  zip_url text, -- private Google Drive link, only shown to paid buyers
   published boolean not null default false,
   sort_order integer not null default 0,
   created_at timestamptz not null default now()

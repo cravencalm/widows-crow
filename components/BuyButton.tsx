@@ -5,10 +5,10 @@ import { createPortal } from "react-dom";
 import { FaShoppingBag } from "react-icons/fa";
 import { gbp } from "@/lib/utils";
 
-type Props = { type: "track" | "album"; id: string; title: string; minPence: number; small?: boolean };
+type Props = { type: "track" | "album"; id: string; title: string; minPence: number; small?: boolean; label?: string };
 
 /** "Buy" with pay-what-you-want: minimum price pre-filled, buyer may increase it. */
-export default function BuyButton({ type, id, title, minPence, small }: Props) {
+export default function BuyButton({ type, id, title, minPence, small, label }: Props) {
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState((minPence / 100).toFixed(2));
   const [busy, setBusy] = useState(false);
@@ -39,7 +39,7 @@ export default function BuyButton({ type, id, title, minPence, small }: Props) {
   return (
     <>
       <button id={`buy-${id}`} className={small ? "buy-chip" : "btn btn-blood"} onClick={() => setOpen(true)} aria-label={`Buy ${title}`}>
-        <FaShoppingBag size={11} /> {gbp(minPence)}{small ? "" : "+"}
+        <FaShoppingBag size={11} /> {label ?? `${gbp(minPence)}${small ? "" : "+"}`}
       </button>
       {open && typeof document !== "undefined" && createPortal(
         <div className="modal" role="dialog" aria-modal="true" aria-label={`Buy ${title}`} onClick={() => !busy && setOpen(false)}>

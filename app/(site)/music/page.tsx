@@ -3,7 +3,20 @@ import { connection } from "next/server";
 import { FaDownload } from "react-icons/fa";
 import TrackList from "@/components/TrackList";
 import BuyButton from "@/components/BuyButton";
+import PlayAlbumButton from "@/components/PlayAlbumButton";
 import { getAlbums, getTracks, getZips } from "@/lib/data";
+import { gbp } from "@/lib/utils";
+
+/** Sum "m:ss" durations into a readable total. */
+function totalLength(durations: string[]) {
+  const secs = durations.reduce((s, d) => {
+    const [m, sec] = d.split(":").map(Number);
+    return s + (Number.isFinite(m) && Number.isFinite(sec) ? m * 60 + sec : 0);
+  }, 0);
+  if (!secs) return "";
+  const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60);
+  return h ? `${h} hr ${m} min` : `${m} min`;
+}
 
 export const metadata: Metadata = {
   title: "Music",
@@ -32,9 +45,12 @@ export default async function MusicPage() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={a.cover} alt={`${a.title} cover`} className="album-cover" />
             <div>
-              <span className="eyebrow">Album · {a.tracks.length} tracks</span>
+              <span className="eyebrow">Album · {a.tracks.length} track{a.tracks.length === 1 ? "" : "s"}{totalLength(a.tracks.map((t) => t.duration)) && ` · ${totalLength(a.tracks.map((t) => t.duration))}`}</span>
               <h2>{a.title}</h2>
-              <div style={{ margin: "1.5rem 0" }}><BuyButton type="album" id={a.id} title={a.title} minPence={a.pricePence} /></div>
+              <div style={{ margin: "1.5rem 0", display: "flex", flexWrap: "wrap", gap: ".8rem", alignItems: "center" }}>
+                <PlayAlbumButton id={a.id} title={a.title} tracks={a.tracks} />
+                <BuyButton type="album" id={a.id} title={a.title} minPence={a.pricePence} label={`Buy album (ZIP) — from ${gbp(a.pricePence)}`} />
+              </div>
               <TrackList tracks={a.tracks} emptyText="Tracks coming soon." />
             </div>
           </div>

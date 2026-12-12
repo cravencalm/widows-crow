@@ -16,12 +16,16 @@ import {
   FaCheck,
   FaExclamationTriangle,
   FaPlus,
+  FaArrowUp,
+  FaArrowDown,
+  FaChevronUp,
+  FaChevronDown,
 } from "react-icons/fa";
 import { api, audioDuration, coverUrl, uploadFile } from "./client";
 import { gbp, MIN_TRACK_PENCE, parseYouTubeId } from "@/lib/utils";
 
 type Track = { id: string; title: string; audio_path: string; cover_path: string | null; duration_seconds: number | null; album_id: string | null; for_sale: boolean; price_pence: number; published: boolean; featured?: boolean; sort_order: number };
-type Album = { id: string; title: string; cover_path: string | null; price_pence: number; published: boolean; sort_order: number };
+type Album = { id: string; title: string; cover_path: string | null; price_pence: number; published: boolean; sort_order: number; zip_url?: string | null };
 type Video = { id: string; title: string; youtube_id: string; published: boolean; sort_order: number };
 type Photo = { id: string; image_path: string; alt: string; caption: string | null; sort_order: number };
 type ZipFile = { id: string; title: string; file_path: string; file_size: number | null; description: string | null; published: boolean; sort_order: number };
@@ -256,7 +260,137 @@ function TracksTab({ notify }: { notify: (m: string, err?: boolean) => void }) {
 
 /* ---------- Albums ---------- */
 
+const isDriveUrl = (v: string) => {
+  try { const u = new URL(v); return u.protocol === "https:" && (u.hostname === "drive.google.com" || u.hostname === "docs.google.com"); } catch { return false; }
+};
+
+function ZipLink({ album, onSave }: { album: Album; onSave: (v: string | null) => Promise<boolean> }) {
+  const [state, setState] = useState<"idle" | "saving" | "error">("idle");
+  const has = Boolean(album.zip_url);
+  return (
+    <div className="cms-field" style={{ marginTop: 8 }}>
+      <label htmlFor={`azip-${album.id}`}>
+        Google Drive ZIP link{" "}
+        {state === "saving" ? <span className="cms-mini-label">Saving…</span>
+          : state === "error" ? <span className="cms-mini-label" style={{ color: "#f87171" }}><FaExclamationTriangle size={10} /> Invalid link</span>
+          : has ? <span className="cms-mini-label" style={{ color: "#4ade80" }}><FaCheck size={10} /> ZIP link set</span>
+          : <span className="cms-mini-label" style={{ color: "#fbbf24" }}><FaExclamationTriangle size={10} /> No ZIP yet — buyers get individual MP3s only</span>}
+      </label>
+      <input
+        id={`azip-${album.id}`}
+        className="cms-input"
+        type="url"
+        placeholder="https://drive.google.com/file/d/… (shared: anyone with the link)"
+        defaultValue={album.zip_url ?? ""}
+        onBlur={async (e) => {
+          const v = e.target.value.trim();
+          if (v === (album.zip_url ?? "")) return setState("idle");
+          if (v && !isDriveUrl(v)) return setState("error");
+          setState("saving");
+          setState((await onSave(v || null)) ? "idle" : "error");
+        }}
+      />
+      <small className="cms-hint" style={{ margin: 0 }}>Only shown to buyers after Stripe confirms payment.</small>
+    </div>
+  );
+}
+
+type Upload = { name: string; status: "uploading" | "done" | "error" };
+
+function AlbumTracks({ album, tracks, notify, reload }: { album: Album; tracks: Track[]; notify: (m: string, err?: boolean) => void; reload: () => Promise<void> }) {
+  const [uploads, setUploads] = useState<Upload[]>([]);
+  const list = tracks.filter((t) => t.album_id === album.id).sort((a, b) => a.sort_order - b.sort_order);
+
+  async function add(files: File[]) {
+    const audio = files.filter((f) => /\.mp3$/i.test(f.name) || f.type === "audio/mpeg");
+    if (!audio.length) return notify("Please choose MP3 files", true);
+    setUploads(audio.map((f) => ({ name: f.name, status: "uploading" })));
+    let order = list.length ? Math.max(...list.map((t) => t.sort_order)) + 1 : 0;
+    for (const f of audio) {
+      try {
+        const [path, duration] = await Promise.all([uploadFile("audio", f), audioDuration(f)]);
+        await api("tracks", "POST", {
+          title: f.name.replace(/\.[^.]+$/, "").replace(/^\d+[\s._-]+/, "").replace(/[_-]+/g, " ").trim() || f.name,
+          audio_path: path,
+          cover_path: null,
+          duration_seconds: duration,
+          album_id: album.id,
+          for_sale: true,
+          price_pence: MIN_TRACK_PENCE,
+          published: true,
+          featured: false,
+          sort_order: order++,
+        });
+        setUploads((u) => u.map((x) => (x.name === f.name ? { ...x, status: "done" } : x)));
+      } catch (e) {
+        setUploads((u) => u.map((x) => (x.name === f.name ? { ...x, status: "error" } : x)));
+        notify(`${f.name}: ${(e as Error).message}`, true);
+      }
+    }
+    notify(`Uploaded ${audio.length} track${audio.length === 1 ? "" : "s"} to “${album.title}”`);
+    await reload();
+    setTimeout(() => setUploads([]), 2500);
+  }
+
+  async function patch(id: string, p: Partial<Track>) {
+    try { await api("tracks", "PATCH", { id, ...p }); } catch (e) { notify((e as Error).message, true); }
+  }
+
+  async function move(i: number, dir: -1 | 1) {
+    const j = i + dir;
+    if (j < 0 || j >= list.length) return;
+    const next = [...list];
+    [next[i], next[j]] = [next[j], next[i]];
+    await Promise.all(next.map((t, k) => (t.sort_order !== k ? patch(t.id, { sort_order: k }) : null)));
+    await reload();
+  }
+
+  async function remove(t: Track) {
+    if (!confirm(`Delete “${t.title}”? This removes the MP3 permanently.`)) return;
+    try { await api("tracks", "DELETE", { id: t.id }); notify("Deleted"); } catch (e) { notify((e as Error).message, true); }
+    await reload();
+  }
+
+  const done = uploads.filter((u) => u.status !== "uploading").length;
+  return (
+    <div style={{ marginTop: 12 }}>
+      <Drop id={`album-upload-${album.id}`} accept="audio/mpeg,.mp3" multiple label={`Drop MP3s for “${album.title}”`} onFiles={add} />
+      {uploads.length > 0 && (
+        <div style={{ margin: "8px 0" }}>
+          <div style={{ height: 6, borderRadius: 3, background: "rgba(255,255,255,.1)", overflow: "hidden" }}>
+            <div style={{ width: `${(done / uploads.length) * 100}%`, height: "100%", background: "#b91c1c", transition: "width .3s" }} />
+          </div>
+          {uploads.map((u) => (
+            <p key={u.name} className="cms-uploading">
+              {u.status === "uploading" ? "Uploading" : u.status === "done" ? "✓ Uploaded" : "✗ Failed"} {u.name}
+            </p>
+          ))}
+        </div>
+      )}
+      {list.length === 0 ? <p className="cms-hint">No tracks on this album yet.</p> : (
+        <ol className="cms-list" style={{ marginTop: 8 }}>
+          {list.map((t, i) => (
+            <li key={t.id} className="cms-item" style={{ alignItems: "center" }}>
+              <span className="cms-mini-label" style={{ width: 28 }}>{String(i + 1).padStart(2, "0")}</span>
+              <div className="cms-item-body">
+                <Text id={`attitle-${t.id}`} value={t.title} onSave={async (v) => { await patch(t.id, { title: v }); notify("Saved"); reload(); }} />
+              </div>
+              <div className="cms-row" style={{ gap: 4 }}>
+                <button type="button" className="cms-btn" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${t.title} up`}><FaArrowUp size={11} /></button>
+                <button type="button" className="cms-btn" disabled={i === list.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${t.title} down`}><FaArrowDown size={11} /></button>
+                <button type="button" className="cms-btn danger" onClick={() => remove(t)} aria-label={`Delete ${t.title}`}><FaTrash size={11} /></button>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
 function AlbumsTab({ notify }: { notify: (m: string, err?: boolean) => void }) {
+  const { items: tracks, reload: reloadTracks } = useList<Track>("tracks");
+  const [open, setOpen] = useState<string | null>(null);
   const { items, setItems, loading, reload } = useList<Album>("albums");
   const [title, setTitle] = useState("");
   const [price, setPrice] = useState("8.00");
@@ -277,7 +411,7 @@ function AlbumsTab({ notify }: { notify: (m: string, err?: boolean) => void }) {
 
   async function update(id: string, patch: Partial<Album>) {
     setItems((xs) => xs.map((x) => (x.id === id ? { ...x, ...patch } : x)));
-    try { await api("albums", "PATCH", { id, ...patch }); notify("Saved"); } catch (e) { notify((e as Error).message, true); reload(); }
+    try { await api("albums", "PATCH", { id, ...patch }); notify("Saved"); return true; } catch (e) { notify((e as Error).message, true); reload(); return false; }
   }
 
   async function remove(a: Album) {
@@ -336,7 +470,12 @@ function AlbumsTab({ notify }: { notify: (m: string, err?: boolean) => void }) {
                       <FaImage size={11} /> Change Artwork
                       <input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) update(a.id, { cover_path: await uploadFile("covers", f) }); }} />
                     </label>
+                    <button type="button" className="cms-btn" style={{ padding: "6px 12px", fontSize: ".8rem" }} aria-expanded={open === a.id} onClick={() => setOpen(open === a.id ? null : a.id)} id={`atracks-${a.id}`}>
+                      <FaMusic size={11} /> Tracks ({tracks.filter((t) => t.album_id === a.id).length}) {open === a.id ? <FaChevronUp size={10} /> : <FaChevronDown size={10} />}
+                    </button>
                   </div>
+                  <ZipLink album={a} onSave={(v) => update(a.id, { zip_url: v })} />
+                  {open === a.id && <AlbumTracks album={a} tracks={tracks} notify={notify} reload={reloadTracks} />}
                 </div>
                 <button className="cms-btn danger" onClick={() => remove(a)} aria-label={`Delete ${a.title}`}><FaTrash size={13} /></button>
               </li>
