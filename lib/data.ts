@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { db, isConfigured, publicUrl } from "./supabase";
 
 /** Shape the public site & player use. */
@@ -50,7 +51,7 @@ function toTrack(r: TrackRow, albumCover?: string | null): PublicTrack {
   };
 }
 
-export async function getTracks(): Promise<PublicTrack[]> {
+export const getTracks = cache(async (): Promise<PublicTrack[]> => {
   if (!isConfigured()) return [];
   const res = await db()
     .from("tracks")
@@ -73,7 +74,7 @@ export async function getTracks(): Promise<PublicTrack[]> {
     const album = r.albums as unknown as { cover_path: string | null } | null;
     return toTrack(r as TrackRow, publicUrl("covers", album?.cover_path));
   });
-}
+});
 
 export async function getAlbums(): Promise<PublicAlbum[]> {
   if (!isConfigured()) return [];

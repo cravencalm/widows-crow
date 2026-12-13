@@ -5,18 +5,7 @@ import TrackList from "@/components/TrackList";
 import BuyButton from "@/components/BuyButton";
 import PlayAlbumButton from "@/components/PlayAlbumButton";
 import { getAlbums, getTracks, getZips } from "@/lib/data";
-import { gbp } from "@/lib/utils";
-
-/** Sum "m:ss" durations into a readable total. */
-function totalLength(durations: string[]) {
-  const secs = durations.reduce((s, d) => {
-    const [m, sec] = d.split(":").map(Number);
-    return s + (Number.isFinite(m) && Number.isFinite(sec) ? m * 60 + sec : 0);
-  }, 0);
-  if (!secs) return "";
-  const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60);
-  return h ? `${h} hr ${m} min` : `${m} min`;
-}
+import { gbp, totalLength } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Music",
@@ -51,7 +40,7 @@ export default async function MusicPage() {
                 <PlayAlbumButton id={a.id} title={a.title} tracks={a.tracks} />
                 <BuyButton type="album" id={a.id} title={a.title} minPence={a.pricePence} label={`Buy album (ZIP) — from ${gbp(a.pricePence)}`} />
               </div>
-              <TrackList tracks={a.tracks} emptyText="Tracks coming soon." />
+              <TrackList tracks={a.tracks} emptyText="Tracks coming soon." hideCovers />
             </div>
           </div>
         </section>
